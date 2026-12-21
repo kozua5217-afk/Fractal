@@ -84,7 +84,12 @@ elseif(FRACTAL_PGO)
 	add_link_options(-fprofile-use=${FRACTAL_PGO})
 	message(STATUS "PGO: optimized with ${FRACTAL_PGO}")
 endif()
-
+# CPU tuning: FRACTAL_CPU=cortex-a78 adds -mcpu=cortex-a78 to the emulator's own code (empty = generic ARMv8)
+set(FRACTAL_CPU "" CACHE STRING "Value for -mcpu (empty = off), e.g. cortex-a78")
+if(FRACTAL_CPU)
+  add_compile_options(-mcpu=${FRACTAL_CPU})
+  message(STATUS "CPU tuning: -mcpu=${FRACTAL_CPU}")
+endif()
 option(ENABLE_LIBUSB "Build with libusb support" ON)
 
 if (ENABLE_LIBUSB)
