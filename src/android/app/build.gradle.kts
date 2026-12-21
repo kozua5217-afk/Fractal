@@ -138,7 +138,9 @@ android {
                     pgo.isNotEmpty() -> arguments.add("-DFRACTAL_PGO=" + file(pgo).absolutePath)
                     pgoProfile.exists() -> arguments.add("-DFRACTAL_PGO=" + pgoProfile.absolutePath)
                     else -> arguments.add("-DFRACTAL_PGO=")
-                }
+                }// CPU tuning (see FRACTAL_CPU in the root CMakeLists.txt), e.g. FRACTAL_CPU=cortex-a78
+val cpu = System.getenv("FRACTAL_CPU")?.trim().orEmpty()
+if (cpu.isNotEmpty()) arguments.add("-DFRACTAL_CPU=$cpu")
                 if (versionMajor != null && versionMinor != null) {
                     arguments.addAll(
                         arrayOf(
