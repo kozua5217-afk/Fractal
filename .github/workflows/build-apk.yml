@@ -1,0 +1,74 @@
+name: Build APK (Snapdragon 778G / Adreno 642L)
+
+on:
+  workflow_dispatch:
+    inputs:
+      cpu:
+        description: "-mcpu for the emulator code (cortex-a78 for Snapdragon 778G; empty = generic ARMv8)"
+        required: false
+        default: "cortex-a78"
+        type: string
+
+env:
+  VCPKG_ROOT: "${{ github.workspace }}/dependencies/vcpkg"
+  VCPKG_DEFAULT_BINARY_CACHE: "${{ github.workspace }}/.vcpkg-cache"
+  VCPKG_FORCE_DOWNLOADED_BINARIES: true
+  FRACTAL_CPU: ${{ inputs.cpu }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install NDK 29
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"
+
+      - name: Install gettext and ninja
+        run: |
+          sudo apt update -qq
+          sudo apt install -y gettext ninja-build
+
+      - name: Uncompile message catalogs
+        run: |
+          for mo_file in bin/resources/*/cemu.mo
+          do
+            language_code=$(basename $(dirname $mo_file))
+            po_file=src/android/app/src/main/assets/translations/$language_code/cemu.po
+            mkdir -p $(dirname $po_file)
+            msgunfmt $mo_file -o $po_file || echo "Failed to uncompile $mo_file"
+          done
+
+      - name: Restore vcpkg cache
+        uses: actions/cache@v4
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', '.gitmodules') }}
+          restore-keys: vcpkg-${{ runner.os }}-
+
+      - name: Build APK
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          export JAVA_HOME=$JAVA_HOME_21_X64
+          cd src/android
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fractal-apk
+          path: src/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
